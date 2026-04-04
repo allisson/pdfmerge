@@ -35,7 +35,7 @@ def _read_order(session_dir: Path) -> list[str]:
     if order_path.exists():
         try:
             return json.loads(order_path.read_text())
-        except (json.JSONDecodeError, OSError):
+        except json.JSONDecodeError, OSError:
             pass
     return []
 

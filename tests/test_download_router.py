@@ -42,16 +42,12 @@ class TestDownloadEndpoint:
         assert response.status_code == 200
         assert response.headers["content-type"] == "application/pdf"
 
-    def test_download_serves_correct_content(
-        self, client: TestClient, session_dir: Path
-    ) -> None:
+    def test_download_serves_correct_content(self, client: TestClient, session_dir: Path) -> None:
         (session_dir / "output.pdf").write_bytes(PDF_MAGIC)
         response = client.get("/download")
         assert response.content == PDF_MAGIC
 
-    def test_download_falls_back_to_merged_pdf(
-        self, client: TestClient, session_dir: Path
-    ) -> None:
+    def test_download_falls_back_to_merged_pdf(self, client: TestClient, session_dir: Path) -> None:
         (session_dir / "merged.pdf").write_bytes(PDF_MAGIC)
         response = client.get("/download")
         assert response.status_code == 200
@@ -61,9 +57,7 @@ class TestDownloadEndpoint:
         response = client.get("/download")
         assert response.status_code == 404
 
-    def test_download_sets_content_disposition(
-        self, client: TestClient, session_dir: Path
-    ) -> None:
+    def test_download_sets_content_disposition(self, client: TestClient, session_dir: Path) -> None:
         (session_dir / "output.pdf").write_bytes(PDF_MAGIC)
         response = client.get("/download")
         assert "attachment" in response.headers.get("content-disposition", "")

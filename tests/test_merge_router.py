@@ -65,7 +65,9 @@ class TestPostMerge:
 
         assert response.status_code == 200
 
-    def test_start_merge_no_files_returns_error_html(self, client: TestClient, session_dir: Path) -> None:
+    def test_start_merge_no_files_returns_error_html(
+        self, client: TestClient, session_dir: Path
+    ) -> None:
         # Remove all files so the merge has nothing to process
         uploads = session_dir / "uploads"
         for f in uploads.iterdir():
@@ -106,9 +108,7 @@ class TestGetMergeStatus:
         text = response.text.lower()
         assert "error" not in text or "complete" not in text
 
-    def test_status_complete_shown_after_successful_merge(
-        self, client: TestClient
-    ) -> None:
+    def test_status_complete_shown_after_successful_merge(self, client: TestClient) -> None:
         mock_result = MagicMock()
         mock_result.returncode = 0
         mock_result.stdout = ""

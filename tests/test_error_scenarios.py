@@ -123,7 +123,9 @@ class TestMissingSessionDir:
         response = client.get("/download")
         assert response.status_code == 404
 
-    def test_merge_with_no_uploads_returns_error(self, client: TestClient, session_dir: Path) -> None:
+    def test_merge_with_no_uploads_returns_error(
+        self, client: TestClient, session_dir: Path
+    ) -> None:
         # Remove all uploaded files and clear order
         uploads = session_dir / "uploads"
         for f in uploads.iterdir():

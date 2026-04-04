@@ -37,9 +37,7 @@ def override_session(session_dir: Path):
 
 @pytest.fixture()
 async def async_client(override_session: Path) -> AsyncClient:
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
 
@@ -98,9 +96,7 @@ class TestFullWorkflow:
             response = await async_client.post("/merge", data={"format": "pdf"})
         assert response.status_code == 200
 
-    async def test_invalid_upload_rejected_in_workflow(
-        self, async_client: AsyncClient
-    ) -> None:
+    async def test_invalid_upload_rejected_in_workflow(self, async_client: AsyncClient) -> None:
         response = await async_client.post(
             "/files/upload",
             files={"files": ("bad.pdf", b"not a pdf", "application/pdf")},
@@ -112,9 +108,7 @@ class TestFullWorkflow:
         response = await async_client.get("/download")
         assert response.status_code == 404
 
-    async def test_merge_status_idle_before_merge(
-        self, async_client: AsyncClient
-    ) -> None:
+    async def test_merge_status_idle_before_merge(self, async_client: AsyncClient) -> None:
         response = await async_client.get("/merge/status")
         assert response.status_code == 200
         assert "text/html" in response.headers["content-type"]
