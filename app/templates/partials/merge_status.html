@@ -1,0 +1,27 @@
+{% if status is defined and status.value == "error" %}
+{% set error_message = "Merge failed: " ~ (error_message or "unknown error") %}
+{% include "partials/error_detail.html" %}
+
+{% elif status is defined and status.value == "complete" %}
+<div class="alert alert-success rounded-xl mb-4" role="status">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+    </svg>
+    <span class="font-medium">Merge complete!</span>
+</div>
+{% include "partials/download_section.html" %}
+
+{% elif status is defined and status.value == "processing" %}
+<div class="flex items-center gap-3 px-4 py-3 bg-base-200/60 rounded-xl text-base-content/70 text-sm font-medium"
+     role="status"
+     hx-get="/merge/status"
+     hx-trigger="every 2s"
+     hx-target="#merge-status-container"
+     hx-swap="innerHTML">
+    <span class="loading loading-spinner loading-sm text-primary"></span>
+    <span>Processing&hellip;</span>
+</div>
+
+{% else %}
+<p class="text-sm text-base-content/40" role="status">Ready to merge.</p>
+{% endif %}

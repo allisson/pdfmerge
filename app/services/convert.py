@@ -1,0 +1,202 @@
+"""PDF format conversion service using Ghostscript."""
+
+import subprocess
+from enum import StrEnum
+from pathlib import Path
+
+
+class PdfFormat(StrEnum):
+    """Supported output PDF formats."""
+
+    PDF = "pdf"
+    PDF_A = "pdf-a"
+    PDF_X_1A = "pdf-x-1a"
+    PDF_X_3 = "pdf-x-3"
+
+
+class ConvertError(Exception):
+    """Raised when Ghostscript conversion fails."""
+
+    def __init__(self, message: str, stderr: str = "") -> None:
+        super().__init__(message)
+        self.stderr = stderr
+
+
+# Ghostscript device / DPDFSETTINGS options per format
+_FORMAT_DEVICE: dict[PdfFormat, str] = {
+    PdfFormat.PDF: "pdfwrite",
+    PdfFormat.PDF_A: "pdfwrite",
+    PdfFormat.PDF_X_1A: "pdfwrite",
+    PdfFormat.PDF_X_3: "pdfwrite",
+}
+
+# pdfmark PostScript definition file content per PDF/X variant.
+# These files set the required DOCINFO metadata for PDF/X compliance.
+# Ghostscript creates the OutputIntent automatically when -sOutputICCProfile is set.
+_PDFX1A_DEF_CONTENT = """\
+%!
+[ /GTS_PDFXVersion (PDF/X-1:2001)
+  /GTS_PDFXConformance (PDF/X-1a:2001)
+  /Trapped /False
+  /DOCINFO pdfmark
+"""
+
+_PDFX3_DEF_CONTENT = """\
+%!
+[ /GTS_PDFXVersion (PDF/X-3:2002)
+  /Trapped /False
+  /DOCINFO pdfmark
+"""
+
+# For PDF/A, the pdfa_def.ps sets OutputConditionIdentifier so GS embeds
+# the correct OutputIntent using the -sOutputICCProfile profile.
+_PDFA_DEF_CONTENT = """\
+%!
+[ /OutputConditionIdentifier (sRGB)
+  /OutputIntent pdfmark
+"""
+
+_PDFX_DEF_CONTENT: dict[PdfFormat, str] = {
+    PdfFormat.PDF_X_1A: _PDFX1A_DEF_CONTENT,
+    PdfFormat.PDF_X_3: _PDFX3_DEF_CONTENT,
+}
+
+# Additional Ghostscript flags for each format
+_FORMAT_FLAGS: dict[PdfFormat, list[str]] = {
+    PdfFormat.PDF: ["-dCompatibilityLevel=1.7"],
+    PdfFormat.PDF_A: [
+        "-dPDFA=1",
+        "-dPDFACompatibilityPolicy=1",
+        "-sProcessColorModel=DeviceRGB",
+        "-sColorConversionStrategy=RGB",
+    ],
+    PdfFormat.PDF_X_1A: [
+        "-dPDFX",
+        "-sProcessColorModel=DeviceCMYK",
+        "-sColorConversionStrategy=CMYK",
+    ],
+    PdfFormat.PDF_X_3: [
+        "-dPDFX",
+        "-sColorConversionStrategy=UseDeviceIndependentColor",
+    ],
+}
+
+
+class ConvertService:
+    """Converts PDF files to a target format using Ghostscript."""
+
+    _OUTPUT_FILENAME = "output.pdf"
+
+    def __init__(self, session_dir: Path) -> None:
+        """Initialize with the session directory.
+
+        Args:
+            session_dir: Root directory for this session.
+        """
+        self._session_dir = session_dir
+
+    def _write_pdfx_def(self, fmt: PdfFormat) -> Path:
+        """Generate a PDFX_def.ps PostScript pdfmark definition file for the given PDF/X variant.
+
+        Args:
+            fmt: Must be PdfFormat.PDF_X_1A or PdfFormat.PDF_X_3.
+
+        Returns:
+            Path to the written PDFX_def.ps file in the session directory.
+        """
+        def_path = self._session_dir / "PDFX_def.ps"
+        def_path.write_text(_PDFX_DEF_CONTENT[fmt], encoding="utf-8")
+        return def_path
+
+    def _write_pdfa_def(self) -> Path:
+        """Generate a pdfa_def.ps PostScript pdfmark definition file for PDF/A output.
+
+        Returns:
+            Path to the written pdfa_def.ps file in the session directory.
+        """
+        def_path = self._session_dir / "pdfa_def.ps"
+        def_path.write_text(_PDFA_DEF_CONTENT, encoding="utf-8")
+        return def_path
+
+    def build_command(
+        self,
+        input_path: Path,
+        output_path: Path,
+        fmt: PdfFormat,
+    ) -> list[str]:
+        """Build the Ghostscript command for converting *input_path* to *fmt*.
+
+        For PDF/X and PDF/A formats, writes the required pdfmark definition file
+        to the session directory and includes it in the command before the input PDF.
+
+        Args:
+            input_path: Path to the merged PDF input.
+            output_path: Destination path for the converted file.
+            fmt: Target PDF format.
+
+        Returns:
+            Command list ready for :func:`subprocess.run`.
+        """
+        device = _FORMAT_DEVICE[fmt]
+        extra_flags = _FORMAT_FLAGS.get(fmt, [])
+
+        def_path: Path | None = None
+        if fmt in (PdfFormat.PDF_X_1A, PdfFormat.PDF_X_3):
+            def_path = self._write_pdfx_def(fmt)
+
+        cmd = [
+            "gs",
+            "-dBATCH",
+            "-dNOPAUSE",
+            "-dQUIET",
+            f"-sDEVICE={device}",
+            f"-sOutputFile={output_path}",
+            *extra_flags,
+        ]
+        if def_path is not None:
+            cmd.append(str(def_path))
+        cmd.append(str(input_path))
+        return cmd
+
+    def convert(
+        self,
+        input_path: Path,
+        fmt: PdfFormat,
+        skip_if_pdf: bool = False,
+    ) -> Path:
+        """Convert *input_path* to the target format.
+
+        Args:
+            input_path: Path to the source PDF.
+            fmt: Target output format.
+            skip_if_pdf: If True and fmt is PDF, return input_path without conversion.
+
+        Returns:
+            Path to the converted output file.
+
+        Raises:
+            ConvertError: If Ghostscript is not found or returns a non-zero exit code.
+        """
+        if skip_if_pdf and fmt == PdfFormat.PDF:
+            return input_path
+
+        output_path = self._session_dir / self._OUTPUT_FILENAME
+        cmd = self.build_command(input_path, output_path=output_path, fmt=fmt)
+
+        try:
+            result = subprocess.run(  # noqa: S603
+                cmd,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except FileNotFoundError as exc:
+            raise ConvertError(f"Ghostscript (gs) not found — is it installed? ({exc})") from exc
+
+        if result.returncode != 0:
+            raise ConvertError(
+                f"Ghostscript failed with exit code {result.returncode}",
+                stderr=result.stderr or result.stdout,
+            )
+
+        return output_path

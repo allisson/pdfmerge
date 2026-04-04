@@ -1,0 +1,313 @@
+"""Tests for PDF format conversion service (Ghostscript)."""
+
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from app.services.convert import ConvertError, ConvertService, PdfFormat
+
+ALL_FORMATS = [
+    PdfFormat.PDF,
+    PdfFormat.PDF_A,
+    PdfFormat.PDF_X_1A,
+    PdfFormat.PDF_X_3,
+]
+
+
+@pytest.fixture()
+def session_dir(tmp_path: Path) -> Path:
+    d = tmp_path / "session"
+    d.mkdir()
+    merged = d / "merged.pdf"
+    merged.write_bytes(b"%PDF-1.4 merged")
+    return d
+
+
+@pytest.fixture()
+def service(session_dir: Path) -> ConvertService:
+    return ConvertService(session_dir=session_dir)
+
+
+SUPPORTED_FORMATS = {
+    PdfFormat.PDF,
+    PdfFormat.PDF_A,
+    PdfFormat.PDF_X_1A,
+    PdfFormat.PDF_X_3,
+}
+
+UNSUPPORTED_FORMAT_VALUES = {"pdf-x-5", "pdf-x-6", "pdf-vt", "pdf-e"}
+
+
+class TestPdfFormat:
+    def test_all_formats_have_unique_values(self) -> None:
+        values = [f.value for f in ALL_FORMATS]
+        assert len(values) == len(set(values))
+
+    def test_pdf_format_is_default(self) -> None:
+        assert PdfFormat.PDF.value == "pdf"
+
+    def test_enum_contains_only_supported_formats(self) -> None:
+        """PdfFormat must contain exactly the formats Ghostscript can produce."""
+        assert set(PdfFormat) == SUPPORTED_FORMATS
+
+    def test_unsupported_formats_not_in_enum(self) -> None:
+        """PDF/X-5, PDF/X-6, PDF/VT, and PDF/E must not appear in the enum."""
+        enum_values = {f.value for f in PdfFormat}
+        assert enum_values.isdisjoint(UNSUPPORTED_FORMAT_VALUES)
+
+
+class TestBuildCommand:
+    def test_command_starts_with_gs(self, service: ConvertService, session_dir: Path) -> None:
+        cmd = service.build_command(
+            input_path=session_dir / "merged.pdf",
+            output_path=session_dir / "output.pdf",
+            fmt=PdfFormat.PDF,
+        )
+        assert cmd[0] == "gs"
+
+    @pytest.mark.parametrize("fmt", ALL_FORMATS)
+    def test_command_built_for_each_format(
+        self, service: ConvertService, session_dir: Path, fmt: PdfFormat
+    ) -> None:
+        cmd = service.build_command(
+            input_path=session_dir / "merged.pdf",
+            output_path=session_dir / "output.pdf",
+            fmt=fmt,
+        )
+        assert len(cmd) > 3  # non-trivial command
+        cmd_str = " ".join(cmd)
+        assert str(session_dir / "merged.pdf") in cmd_str
+        assert str(session_dir / "output.pdf") in cmd_str
+
+    def test_pdfa_command_includes_pdfa_flag(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd = service.build_command(
+            input_path=session_dir / "merged.pdf",
+            output_path=session_dir / "output.pdf",
+            fmt=PdfFormat.PDF_A,
+        )
+        cmd_str = " ".join(cmd)
+        assert "PDFA" in cmd_str or "PDF/A" in cmd_str.upper()
+
+    def test_pdfx_command_includes_pdfx_flag(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd = service.build_command(
+            input_path=session_dir / "merged.pdf",
+            output_path=session_dir / "output.pdf",
+            fmt=PdfFormat.PDF_X_1A,
+        )
+        cmd_str = " ".join(cmd)
+        assert "PDFX" in cmd_str or "PDF/X" in cmd_str.upper()
+
+    def test_pdfx1a_def_file_appears_before_input(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        input_path = session_dir / "merged.pdf"
+        cmd = service.build_command(
+            input_path=input_path,
+            output_path=session_dir / "output.pdf",
+            fmt=PdfFormat.PDF_X_1A,
+        )
+        def_idx = next(i for i, arg in enumerate(cmd) if arg.endswith("PDFX_def.ps"))
+        input_idx = cmd.index(str(input_path))
+        assert def_idx < input_idx
+
+    def test_pdfx3_def_file_appears_before_input(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        input_path = session_dir / "merged.pdf"
+        cmd = service.build_command(
+            input_path=input_path,
+            output_path=session_dir / "output.pdf",
+            fmt=PdfFormat.PDF_X_3,
+        )
+        def_idx = next(i for i, arg in enumerate(cmd) if arg.endswith("PDFX_def.ps"))
+        input_idx = cmd.index(str(input_path))
+        assert def_idx < input_idx
+
+    def test_pdfa_has_no_def_file_in_command(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd = service.build_command(
+            input_path=session_dir / "merged.pdf",
+            output_path=session_dir / "output.pdf",
+            fmt=PdfFormat.PDF_A,
+        )
+        assert not any(arg.endswith(".ps") for arg in cmd)
+
+    def test_plain_pdf_has_no_def_file_in_command(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd = service.build_command(
+            input_path=session_dir / "merged.pdf",
+            output_path=session_dir / "output.pdf",
+            fmt=PdfFormat.PDF,
+        )
+        assert not any(arg.endswith(".ps") for arg in cmd)
+
+
+class TestFormatFlags:
+    """Verify that each format uses correct, distinct Ghostscript flags."""
+
+    def _cmd_str(self, service: ConvertService, session_dir: Path, fmt: PdfFormat) -> str:
+        cmd = service.build_command(
+            input_path=session_dir / "merged.pdf",
+            output_path=session_dir / "output.pdf",
+            fmt=fmt,
+        )
+        return " ".join(cmd)
+
+    def test_pdfa_includes_process_color_model_rgb(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_A)
+        assert "-sProcessColorModel=DeviceRGB" in cmd_str
+
+    def test_pdfa_includes_compatibility_policy(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_A)
+        assert "-dPDFACompatibilityPolicy=1" in cmd_str
+
+    def test_pdfx1a_uses_cmyk_color_model(self, service: ConvertService, session_dir: Path) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_X_1A)
+        assert "-sProcessColorModel=DeviceCMYK" in cmd_str
+
+    def test_pdfx1a_uses_cmyk_color_conversion(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_X_1A)
+        assert "-sColorConversionStrategy=CMYK" in cmd_str
+
+    def test_pdfx3_uses_device_independent_color(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_X_3)
+        assert "-sColorConversionStrategy=UseDeviceIndependentColor" in cmd_str
+
+    def test_pdfx3_does_not_use_cmyk_only(self, service: ConvertService, session_dir: Path) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_X_3)
+        assert "-sColorConversionStrategy=CMYK" not in cmd_str
+
+    def test_pdfx1a_does_not_include_prepress_settings(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_X_1A)
+        assert "-dPDFSETTINGS=/prepress" not in cmd_str
+
+    def test_pdfx3_does_not_include_prepress_settings(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_X_3)
+        assert "-dPDFSETTINGS=/prepress" not in cmd_str
+
+    def test_pdfx3_does_not_specify_output_icc_profile(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        cmd_str = self._cmd_str(service, session_dir, PdfFormat.PDF_X_3)
+        assert "-sOutputICCProfile=" not in cmd_str
+
+
+class TestWritePdfxDef:
+    """Verify _write_pdfx_def generates correct pdfmark content for each variant."""
+
+    def test_pdfx1a_def_file_created(self, service: ConvertService) -> None:
+        path = service._write_pdfx_def(PdfFormat.PDF_X_1A)
+        assert path.exists()
+        assert path.name == "PDFX_def.ps"
+
+    def test_pdfx3_def_file_created(self, service: ConvertService) -> None:
+        path = service._write_pdfx_def(PdfFormat.PDF_X_3)
+        assert path.exists()
+        assert path.name == "PDFX_def.ps"
+
+    def test_pdfx1a_includes_gts_pdfx_version(self, service: ConvertService) -> None:
+        content = service._write_pdfx_def(PdfFormat.PDF_X_1A).read_text()
+        assert "GTS_PDFXVersion" in content
+        assert "PDF/X-1:2001" in content
+
+    def test_pdfx1a_includes_conformance(self, service: ConvertService) -> None:
+        content = service._write_pdfx_def(PdfFormat.PDF_X_1A).read_text()
+        assert "GTS_PDFXConformance" in content
+        assert "PDF/X-1a:2001" in content
+
+    def test_pdfx1a_includes_trapped(self, service: ConvertService) -> None:
+        content = service._write_pdfx_def(PdfFormat.PDF_X_1A).read_text()
+        assert "Trapped" in content
+
+    def test_pdfx3_includes_gts_pdfx_version(self, service: ConvertService) -> None:
+        content = service._write_pdfx_def(PdfFormat.PDF_X_3).read_text()
+        assert "GTS_PDFXVersion" in content
+        assert "PDF/X-3:2002" in content
+
+    def test_pdfx3_includes_trapped(self, service: ConvertService) -> None:
+        content = service._write_pdfx_def(PdfFormat.PDF_X_3).read_text()
+        assert "Trapped" in content
+
+
+class TestWritePdfaDef:
+    """Verify _write_pdfa_def generates correct pdfmark content for PDF/A."""
+
+    def test_pdfa_def_file_created(self, service: ConvertService) -> None:
+        path = service._write_pdfa_def()
+        assert path.exists()
+        assert path.name == "pdfa_def.ps"
+
+    def test_pdfa_includes_output_intent(self, service: ConvertService) -> None:
+        content = service._write_pdfa_def().read_text()
+        assert "OutputIntent" in content
+
+    def test_pdfa_includes_output_condition_identifier(self, service: ConvertService) -> None:
+        content = service._write_pdfa_def().read_text()
+        assert "OutputConditionIdentifier" in content
+
+
+class TestConvert:
+    def test_convert_calls_subprocess(self, service: ConvertService, session_dir: Path) -> None:
+        mock_result = MagicMock()
+        mock_result.returncode = 0
+        mock_result.stdout = ""
+        mock_result.stderr = ""
+
+        with patch("subprocess.run", return_value=mock_result) as mock_run:
+            output = service.convert(
+                input_path=session_dir / "merged.pdf",
+                fmt=PdfFormat.PDF,
+            )
+            mock_run.assert_called_once()
+            assert output.suffix == ".pdf"
+
+    def test_convert_raises_on_failure(self, service: ConvertService, session_dir: Path) -> None:
+        mock_result = MagicMock()
+        mock_result.returncode = 1
+        mock_result.stdout = ""
+        mock_result.stderr = "gs error: unknown"
+
+        with patch("subprocess.run", return_value=mock_result):
+            with pytest.raises(ConvertError, match="Ghostscript"):
+                service.convert(
+                    input_path=session_dir / "merged.pdf",
+                    fmt=PdfFormat.PDF,
+                )
+
+    def test_convert_raises_on_gs_not_found(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        with patch("subprocess.run", side_effect=FileNotFoundError("gs not found")):
+            with pytest.raises(ConvertError, match="Ghostscript"):
+                service.convert(
+                    input_path=session_dir / "merged.pdf",
+                    fmt=PdfFormat.PDF,
+                )
+
+    def test_pdf_format_skips_conversion(self, service: ConvertService, session_dir: Path) -> None:
+        """PDF format (no conversion) should return the input path directly."""
+        result = service.convert(
+            input_path=session_dir / "merged.pdf",
+            fmt=PdfFormat.PDF,
+            skip_if_pdf=True,
+        )
+        assert result == session_dir / "merged.pdf"

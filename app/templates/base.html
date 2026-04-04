@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="warm">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PDF Merge{% endblock %}</title>
+    <script>
+        // Apply theme before paint to avoid flash
+        (function() {
+            var saved = localStorage.getItem('theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+            } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.setAttribute('data-theme', 'warm-dark');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'warm');
+            }
+        })();
+    </script>
+    <script src="/static/tailwind.play.js"></script>
+    <link rel="stylesheet" href="/static/daisyui.css">
+    <script src="/static/htmx.min.js"></script>
+    <script>
+        // Configure Tailwind
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: [
+                            'ui-sans-serif', 'system-ui', '-apple-system',
+                            'BlinkMacSystemFont', 'Segoe UI', 'Roboto',
+                            'Helvetica Neue', 'Arial', 'Noto Sans', 'sans-serif'
+                        ]
+                    }
+                }
+            }
+        }
+
+        function toggleTheme() {
+            var current = document.documentElement.getAttribute('data-theme');
+            var next = current === 'warm-dark' ? 'warm' : 'warm-dark';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+            var icon = document.getElementById('theme-icon');
+            if (icon) icon.textContent = next === 'warm-dark' ? '☀️' : '🌙';
+        }
+    </script>
+</head>
+<body class="min-h-screen bg-base-200 font-sans antialiased text-base-content text-base leading-relaxed">
+    <div class="navbar bg-base-100 shadow-sm">
+        <div class="navbar-start">
+            <a href="/" class="btn btn-ghost text-xl">PDF Merge</a>
+        </div>
+        <div class="navbar-end">
+            <button onclick="toggleTheme()" class="btn btn-ghost btn-circle" title="Toggle dark/light mode" aria-label="Toggle theme">
+                <span id="theme-icon" class="text-lg"></span>
+            </button>
+        </div>
+    </div>
+    <script>
+        // Set initial icon after page load
+        (function() {
+            var theme = document.documentElement.getAttribute('data-theme');
+            var icon = document.getElementById('theme-icon');
+            if (icon) icon.textContent = theme === 'warm-dark' ? '☀️' : '🌙';
+        })();
+    </script>
+
+    <main class="container mx-auto px-4 py-10 max-w-3xl">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer footer-center px-4 py-6 bg-base-100 border-t border-base-300/50 text-base-content mt-12">
+        <p class="text-xs text-base-content/40 tracking-wide">PDF Merge — self-hosted PDF tool</p>
+    </footer>
+</body>
+</html>

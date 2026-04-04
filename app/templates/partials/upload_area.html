@@ -1,0 +1,46 @@
+<form
+    id="upload-form"
+    hx-post="/files/upload"
+    hx-encoding="multipart/form-data"
+    hx-target="#file-list-container"
+    hx-swap="innerHTML"
+    hx-indicator="#upload-indicator"
+>
+    <div
+        id="drop-zone"
+        class="border-2 border-dashed border-primary/30 rounded-2xl p-14 text-center cursor-pointer
+               bg-base-200/40 hover:border-primary hover:bg-primary/8
+               transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
+        onclick="document.getElementById('file-input').click()"
+        ondragover="event.preventDefault(); this.classList.add('border-primary', 'bg-primary/12', 'scale-[1.01]')"
+        ondragleave="this.classList.remove('border-primary', 'bg-primary/12', 'scale-[1.01]')"
+        ondrop="
+            event.preventDefault();
+            this.classList.remove('border-primary', 'bg-primary/12', 'scale-[1.01]');
+            var dt = new DataTransfer();
+            Array.from(event.dataTransfer.files).forEach(f => dt.items.add(f));
+            document.getElementById('file-input').files = dt.files;
+            htmx.trigger('#upload-form', 'submit');
+        "
+    >
+        <div class="text-6xl mb-4 select-none">📂</div>
+        <p class="text-lg font-semibold mb-1 text-base-content">Drop PDF files here</p>
+        <p class="text-sm text-base-content/50">or click to browse your files</p>
+    </div>
+
+    <input
+        id="file-input"
+        type="file"
+        name="files"
+        multiple
+        accept=".pdf,application/pdf"
+        class="hidden"
+        onchange="htmx.trigger('#upload-form', 'submit')"
+    >
+
+    <div id="upload-indicator" class="htmx-indicator flex items-center justify-center gap-2 mt-4
+             px-4 py-2 rounded-xl bg-primary/8 text-primary text-sm font-medium">
+        <span class="loading loading-spinner loading-sm"></span>
+        <span>Uploading…</span>
+    </div>
+</form>

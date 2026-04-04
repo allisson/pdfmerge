@@ -1,0 +1,25 @@
+{% if error_message %}
+<div class="alert alert-error rounded-xl mb-3 text-sm" role="alert">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <span>{{ error_message }}</span>
+</div>
+{% endif %}
+
+{% if error_stderr %}
+<details class="mb-4">
+    <summary class="cursor-pointer text-sm font-medium text-base-content/60 hover:text-base-content transition-colors">
+        Show technical details
+    </summary>
+    <pre class="mt-2 p-4 bg-base-200 rounded-xl text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed">{{ error_stderr }}</pre>
+</details>
+{% endif %}
+
+<button class="btn btn-outline btn-sm rounded-xl"
+        hx-post="/merge"
+        hx-include="#merge-form"
+        hx-target="#merge-status-container"
+        hx-swap="innerHTML">
+    Retry
+</button>
