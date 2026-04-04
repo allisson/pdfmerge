@@ -60,9 +60,7 @@ def _file_list_response(
         name="partials/file_list.html",
         context={"files": ordered, "errors": errors or []},
     )
-    response.headers["HX-Trigger"] = json.dumps({
-        "filesUpdated": {"count": len(ordered)}
-    })
+    response.headers["HX-Trigger"] = json.dumps({"filesUpdated": {"count": len(ordered)}})
     return response
 
 

@@ -99,7 +99,11 @@ class TestCorruptPdfUpload:
             files={"files": ("bad.pdf", b"this is not a pdf", "application/pdf")},
         )
         assert response.status_code == 200
-        assert "alert" in response.text.lower() or "error" in response.text.lower() or "invalid" in response.text.lower()
+        assert (
+            "alert" in response.text.lower()
+            or "error" in response.text.lower()
+            or "invalid" in response.text.lower()
+        )
 
     def test_empty_file_rejected(self, client: TestClient) -> None:
         response = client.post(
@@ -107,7 +111,11 @@ class TestCorruptPdfUpload:
             files={"files": ("empty.pdf", b"", "application/pdf")},
         )
         assert response.status_code == 200
-        assert "alert" in response.text.lower() or "error" in response.text.lower() or "invalid" in response.text.lower()
+        assert (
+            "alert" in response.text.lower()
+            or "error" in response.text.lower()
+            or "invalid" in response.text.lower()
+        )
 
     def test_valid_pdf_accepted(self, client: TestClient) -> None:
         response = client.post(
@@ -134,4 +142,8 @@ class TestMissingSessionDir:
 
         response = client.post("/merge", data={"format": "pdf"})
         assert response.status_code == 200
-        assert "alert" in response.text.lower() or "error" in response.text.lower() or "no files" in response.text.lower()
+        assert (
+            "alert" in response.text.lower()
+            or "error" in response.text.lower()
+            or "no files" in response.text.lower()
+        )
