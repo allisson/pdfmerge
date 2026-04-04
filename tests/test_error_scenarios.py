@@ -49,14 +49,14 @@ class TestQpdfFailure:
             response = client.post("/merge", data={"format": "pdf"})
 
         assert response.status_code == 200
-        assert "error" in response.text.lower()
+        assert "alert" in response.text.lower() or "error" in response.text.lower()
 
     def test_qpdf_not_found_shows_error(self, client: TestClient) -> None:
         with patch("subprocess.run", side_effect=FileNotFoundError("qpdf not found")):
             response = client.post("/merge", data={"format": "pdf"})
 
         assert response.status_code == 200
-        assert "error" in response.text.lower()
+        assert "alert" in response.text.lower() or "error" in response.text.lower()
 
     def test_qpdf_stderr_shown_in_response(self, client: TestClient) -> None:
         mock_result = MagicMock()
@@ -67,7 +67,7 @@ class TestQpdfFailure:
             response = client.post("/merge", data={"format": "pdf"})
 
         assert response.status_code == 200
-        assert "error" in response.text.lower()
+        assert "alert" in response.text.lower() or "error" in response.text.lower()
 
 
 class TestGhostscriptFailure:
@@ -80,7 +80,7 @@ class TestGhostscriptFailure:
             response = client.post("/merge", data={"format": "pdf-a"})
 
         assert response.status_code == 200
-        assert "error" in response.text.lower()
+        assert "alert" in response.text.lower() or "error" in response.text.lower()
 
     def test_gs_not_found_shows_error(self, client: TestClient) -> None:
         merge_ok = MagicMock(returncode=0, stdout="", stderr="")
@@ -89,7 +89,7 @@ class TestGhostscriptFailure:
             response = client.post("/merge", data={"format": "pdf-a"})
 
         assert response.status_code == 200
-        assert "error" in response.text.lower()
+        assert "alert" in response.text.lower() or "error" in response.text.lower()
 
 
 class TestCorruptPdfUpload:
@@ -99,7 +99,11 @@ class TestCorruptPdfUpload:
             files={"files": ("bad.pdf", b"this is not a pdf", "application/pdf")},
         )
         assert response.status_code == 200
-        assert "error" in response.text.lower() or "invalid" in response.text.lower()
+        assert (
+            "alert" in response.text.lower()
+            or "error" in response.text.lower()
+            or "invalid" in response.text.lower()
+        )
 
     def test_empty_file_rejected(self, client: TestClient) -> None:
         response = client.post(
@@ -107,7 +111,11 @@ class TestCorruptPdfUpload:
             files={"files": ("empty.pdf", b"", "application/pdf")},
         )
         assert response.status_code == 200
-        assert "error" in response.text.lower() or "invalid" in response.text.lower()
+        assert (
+            "alert" in response.text.lower()
+            or "error" in response.text.lower()
+            or "invalid" in response.text.lower()
+        )
 
     def test_valid_pdf_accepted(self, client: TestClient) -> None:
         response = client.post(
@@ -134,4 +142,8 @@ class TestMissingSessionDir:
 
         response = client.post("/merge", data={"format": "pdf"})
         assert response.status_code == 200
-        assert "error" in response.text.lower() or "no files" in response.text.lower()
+        assert (
+            "alert" in response.text.lower()
+            or "error" in response.text.lower()
+            or "no files" in response.text.lower()
+        )

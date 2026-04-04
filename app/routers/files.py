@@ -55,11 +55,13 @@ def _file_list_response(
     errors: list[str] | None = None,
 ) -> HTMLResponse:
     ordered = _ordered_files(session)
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request=request,
         name="partials/file_list.html",
         context={"files": ordered, "errors": errors or []},
     )
+    response.headers["HX-Trigger"] = json.dumps({"filesUpdated": {"count": len(ordered)}})
+    return response
 
 
 @router.post("/upload", response_class=HTMLResponse)

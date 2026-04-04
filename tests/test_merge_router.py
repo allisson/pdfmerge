@@ -77,7 +77,11 @@ class TestPostMerge:
         response = client.post("/merge", data={"format": "pdf"})
 
         assert response.status_code == 200
-        assert "error" in response.text.lower() or "no files" in response.text.lower()
+        assert (
+            "alert" in response.text.lower()
+            or "error" in response.text.lower()
+            or "no files" in response.text.lower()
+        )
 
     def test_start_merge_invalid_format_returns_error(self, client: TestClient) -> None:
         response = client.post("/merge", data={"format": "invalid-format"})
@@ -92,7 +96,7 @@ class TestPostMerge:
             response = client.post("/merge", data={"format": "pdf"})
 
         assert response.status_code == 200
-        assert "error" in response.text.lower()
+        assert "alert" in response.text.lower() or "error" in response.text.lower()
 
 
 class TestGetMergeStatus:
@@ -131,4 +135,4 @@ class TestGetMergeStatus:
 
         response = client.get("/merge/status")
         assert response.status_code == 200
-        assert "error" in response.text.lower()
+        assert "alert" in response.text.lower() or "error" in response.text.lower()

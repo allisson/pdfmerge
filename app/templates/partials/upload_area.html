@@ -8,26 +8,27 @@
 >
     <div
         id="drop-zone"
-        class="border-2 border-dashed border-primary/30 rounded-2xl p-14 text-center cursor-pointer
-               bg-base-200/40 hover:border-primary hover:bg-primary/8
-               transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
+        class="group border-2 border-dashed border-cyan-500/30 rounded-3xl p-14 text-center cursor-pointer
+               bg-cyan-950/20 hover:border-cyan-400 hover:bg-cyan-900/30
+               transition-all duration-300 hover:scale-[1.01] hover:shadow-[0_0_20px_rgba(34,211,238,0.1)] active:scale-[0.99]"
         onclick="document.getElementById('file-input').click()"
-        ondragover="event.preventDefault(); this.classList.add('border-primary', 'bg-primary/12', 'scale-[1.01]')"
-        ondragleave="this.classList.remove('border-primary', 'bg-primary/12', 'scale-[1.01]')"
+        ondragover="event.preventDefault(); this.classList.add('border-cyan-400', 'bg-cyan-900/30', 'scale-[1.01]')"
+        ondragleave="this.classList.remove('border-cyan-400', 'bg-cyan-900/30', 'scale-[1.01]')"
         ondrop="
             event.preventDefault();
-            this.classList.remove('border-primary', 'bg-primary/12', 'scale-[1.01]');
+            this.classList.remove('border-cyan-400', 'bg-cyan-900/30', 'scale-[1.01]');
             var dt = new DataTransfer();
             Array.from(event.dataTransfer.files).forEach(f => dt.items.add(f));
             document.getElementById('file-input').files = dt.files;
             htmx.trigger('#upload-form', 'submit');
         "
     >
-        <div class="text-6xl mb-4 select-none">📂</div>
-        <p class="text-lg font-semibold mb-1 text-base-content">Drop PDF files here</p>
-        <p class="text-sm text-base-content/50">or click to browse your files</p>
+        <div class="text-6xl mb-4 select-none drop-shadow-sm transition-transform duration-300 group-hover:-translate-y-2 group-hover:scale-110">📂</div>
+        <p class="text-lg font-semibold mb-1 text-slate-200">Drop PDF files here</p>
+        <p class="text-sm text-cyan-400/60 font-medium tracking-wide">or click to browse your files</p>
     </div>
 
+    <div id="upload-errors" class="mt-4 empty:hidden"></div>
     <input
         id="file-input"
         type="file"
@@ -38,9 +39,9 @@
         onchange="htmx.trigger('#upload-form', 'submit')"
     >
 
-    <div id="upload-indicator" class="htmx-indicator flex items-center justify-center gap-2 mt-4
-             px-4 py-2 rounded-xl bg-primary/8 text-primary text-sm font-medium">
-        <span class="loading loading-spinner loading-sm"></span>
+    <div id="upload-indicator" class="htmx-indicator flex items-center justify-center gap-3 mt-6
+             px-4 py-3 rounded-xl bg-cyan-950/40 text-cyan-400 text-sm font-medium border border-cyan-500/20">
+        <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-cyan-400"></div>
         <span>Uploading…</span>
     </div>
 </form>
