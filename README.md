@@ -12,9 +12,17 @@ A self-hosted web application for merging multiple PDF files into a single docum
 - 📥 Download the merged PDF or end the session and optionally delete files
 - 🏠 Runs entirely self-hosted via Docker; no external services required
 
-## 🚀 Quick Start (Docker Compose)
+## 🚀 Quick Start (Docker)
 
-**Prerequisites:** Docker and Docker Compose.
+**Prerequisites:** Docker.
+
+You can run the application directly using the published image:
+
+```bash
+docker run -d -p 8000:8000 -v pdfmerge_data:/data allisson/pdfmerge:latest
+```
+
+Alternatively, if you prefer using Docker Compose:
 
 ```bash
 git clone https://github.com/allisson/pdfmerge.git

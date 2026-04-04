@@ -1,6 +1,6 @@
 services:
   app:
-    build: .
+    image: allisson/pdfmerge:latest
     ports:
       - "8000:8000"
     volumes:
