@@ -1,21 +1,24 @@
-{% for error in errors %}
-<div class="alert alert-error mb-2">
-    <span>{{ error }}</span>
+<div id="upload-errors" class="mt-4 empty:hidden" hx-swap-oob="true">
+    {% for error in errors %}
+    <div class="flex items-center gap-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl p-4 text-sm shadow-lg mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-5 w-5" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <span>{{ error }}</span>
+    </div>
+    {% endfor %}
 </div>
-{% endfor %}
 
 {% if files %}
 <ul class="space-y-2">
     {% for file in files %}
-    <li class="flex items-center justify-between px-4 py-3 bg-base-200/60 hover:bg-base-200
-               rounded-xl transition-colors duration-150 group">
+    <li class="flex items-center justify-between px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/5
+               rounded-xl transition-all duration-300 group hover:shadow-lg hover:-translate-y-px">
         <span class="flex items-center gap-3 min-w-0">
-            <span class="text-sm font-medium truncate text-base-content">{{ file.name }}</span>
-            <span class="text-xs text-base-content/40 shrink-0 tabular-nums">{{ (file.size / 1024) | round(1) }} KB</span>
+            <span class="text-sm font-medium truncate text-slate-200">{{ file.name }}</span>
+            <span class="text-xs text-violet-300/80 font-mono tracking-wide shrink-0 tabular-nums">{{ (file.size / 1024) | round(1) }} KB</span>
         </span>
         <div class="flex items-center gap-1 shrink-0 ml-3">
             <button
-                class="btn btn-ghost btn-xs btn-square opacity-60 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed transition-opacity"
+                class="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 opacity-70 hover:opacity-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-all active:scale-95"
                 hx-post="/files/move"
                 hx-target="#file-list-container"
                 hx-swap="innerHTML"
@@ -25,7 +28,7 @@
             >↑</button>
 
             <button
-                class="btn btn-ghost btn-xs btn-square opacity-60 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed transition-opacity"
+                class="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 opacity-70 hover:opacity-100 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-all active:scale-95"
                 hx-post="/files/move"
                 hx-target="#file-list-container"
                 hx-swap="innerHTML"
@@ -35,7 +38,7 @@
             >↓</button>
 
             <button
-                class="btn btn-ghost btn-xs btn-square text-error/60 hover:text-error hover:bg-error/10 transition-colors ml-1"
+                class="flex items-center justify-center w-8 h-8 rounded-lg text-red-400/80 hover:text-white hover:bg-red-500 transition-all active:scale-95 ml-2"
                 hx-delete="/files/{{ file.name }}"
                 hx-target="#file-list-container"
                 hx-swap="innerHTML"
@@ -45,6 +48,4 @@
     </li>
     {% endfor %}
 </ul>
-{% else %}
-<p class="text-base-content/40 text-sm text-center py-6">No files uploaded yet.</p>
 {% endif %}
