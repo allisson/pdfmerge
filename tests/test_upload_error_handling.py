@@ -54,11 +54,29 @@ class TestNonPdfRejection:
 
 class TestOversizedFileRejection:
     def test_oversized_file_raises_upload_error(self, tmp_path: Path) -> None:
+        import asyncio
+
         from app.services.upload import UploadError, UploadService
+
+        class MockUploadFile:
+            def __init__(self, data: bytes):
+                self.data = data
+                self.pos = 0
+
+            async def read(self, size: int = -1) -> bytes:
+                if self.pos >= len(self.data):
+                    return b""
+                chunk = self.data[self.pos : self.pos + (size if size != -1 else len(self.data))]
+                self.pos += len(chunk)
+                return chunk
 
         service = UploadService(session_dir=tmp_path, max_upload_size_mb=0)
         with pytest.raises(UploadError, match="exceeds maximum"):
-            service.validate_pdf(b"%PDF-" + b"x" * 10000, filename="big.pdf")
+            asyncio.run(
+                service.save_file_stream(
+                    MockUploadFile(b"%PDF-" + b"x" * 10000), filename="big.pdf"
+                )
+            )  # type: ignore[arg-type]
 
 
 class TestEmptyUpload:
@@ -68,7 +86,11 @@ class TestEmptyUpload:
             files={"files": ("empty.pdf", b"", "application/pdf")},
         )
         assert response.status_code == 200
-        assert "not a valid PDF" in response.text or "invalid" in response.text.lower()
+        assert (
+            "is empty" in response.text.lower()
+            or "not a valid PDF" in response.text
+            or "invalid" in response.text.lower()
+        )
 
     def test_empty_upload_list_is_handled_gracefully(self, client: TestClient) -> None:
         # POST with no files should not crash

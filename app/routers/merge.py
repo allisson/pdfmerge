@@ -1,16 +1,17 @@
 """Merge endpoints: start merge pipeline and poll status."""
 
+import contextlib
 import json
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.dependencies import SessionContext, get_session
-from app.services.convert import ConvertError, PdfFormat
-from app.services.merge import MergeError
+from app.services.convert import PdfFormat
 from app.services.pipeline import PipelineService, PipelineStatus
 
 _BASE_DIR = Path(__file__).parent.parent
@@ -40,9 +41,15 @@ def _read_order(session_dir: Path) -> list[str]:
     return []
 
 
+def cleanup_pipeline(session_id: str) -> None:
+    """Remove session from memory to prevent leaks."""
+    _pipelines.pop(session_id, None)
+
+
 @router.post("/merge", response_class=HTMLResponse)
 async def start_merge(
     request: Request,
+    background_tasks: BackgroundTasks,
     session: Annotated[SessionContext, Depends(get_session)],
     format: Annotated[str, Form()] = "pdf",
 ) -> HTMLResponse:
@@ -75,38 +82,37 @@ async def start_merge(
 
     pipeline = _get_pipeline(session)
 
-    try:
-        output_path = pipeline.run(files, fmt=fmt)
-    except (MergeError, ConvertError) as exc:
-        return templates.TemplateResponse(
-            request=request,
-            name="partials/merge_status.html",
-            context={
-                "status": pipeline.status,
-                "error_message": str(exc),
-                "error_stderr": getattr(exc, "stderr", ""),
-                "output_path": None,
-            },
-        )
-    except Exception as exc:
+    if not files:
         return templates.TemplateResponse(
             request=request,
             name="partials/merge_status.html",
             context={
                 "status": PipelineStatus.ERROR,
-                "error_message": str(exc),
+                "error_message": "No files provided for merging.",
                 "error_stderr": "",
                 "output_path": None,
             },
         )
+
+    if pipeline.status != PipelineStatus.PROCESSING:
+
+        def _run_pipeline() -> None:
+            with contextlib.suppress(Exception):
+                pipeline.run(files, fmt=fmt)
+
+        background_tasks.add_task(run_in_threadpool, _run_pipeline)
+
+        # We manually transition to processing so the immediate response is correct
+        pipeline._status = PipelineStatus.PROCESSING
 
     return templates.TemplateResponse(
         request=request,
         name="partials/merge_status.html",
         context={
             "status": pipeline.status,
-            "error_message": None,
-            "output_path": str(output_path),
+            "error_message": pipeline.error_message,
+            "error_stderr": pipeline.error_stderr,
+            "output_path": None,
         },
     )
 
@@ -133,7 +139,7 @@ async def merge_status(
         context={
             "status": pipeline.status,
             "error_message": pipeline.error_message,
-            "error_stderr": "",
+            "error_stderr": pipeline.error_stderr,
             "output_path": output_path,
         },
     )
