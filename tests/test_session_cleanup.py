@@ -58,17 +58,13 @@ class TestSessionCleanup:
         client.post("/session/end", data={"action": "keep"})
         assert session_dir.exists()
 
-    def test_keep_action_preserves_output_file(
-        self, client: TestClient, session_dir: Path
-    ) -> None:
+    def test_keep_action_preserves_output_file(self, client: TestClient, session_dir: Path) -> None:
         output = session_dir / "output.pdf"
         assert output.exists()
         client.post("/session/end", data={"action": "keep"})
         assert output.exists()
 
-    def test_delete_redirects_to_fresh_session(
-        self, client: TestClient, session_dir: Path
-    ) -> None:
+    def test_delete_redirects_to_fresh_session(self, client: TestClient, session_dir: Path) -> None:
         response = client.post(
             "/session/end",
             data={"action": "delete"},
@@ -77,9 +73,7 @@ class TestSessionCleanup:
         assert response.status_code == 303
         assert response.headers.get("location") == "/"
 
-    def test_keep_redirects_to_fresh_session(
-        self, client: TestClient, session_dir: Path
-    ) -> None:
+    def test_keep_redirects_to_fresh_session(self, client: TestClient, session_dir: Path) -> None:
         response = client.post(
             "/session/end",
             data={"action": "keep"},

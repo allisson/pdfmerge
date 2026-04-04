@@ -4,10 +4,10 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from app.services.pipeline import PipelineService, PipelineStatus
 
 from app.services.convert import PdfFormat
 from app.services.merge import MergeError
+from app.services.pipeline import PipelineService, PipelineStatus
 
 
 @pytest.fixture()
