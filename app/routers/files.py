@@ -75,10 +75,8 @@ async def upload_files(
     errors: list[str] = []
 
     for upload in files:
-        data = await upload.read()
         try:
-            service.validate_pdf(data, filename=upload.filename or "upload.pdf")
-            service.save_file(data, filename=upload.filename or "upload.pdf")
+            await service.save_file_stream(upload, filename=upload.filename or "upload.pdf")
         except UploadError as exc:
             errors.append(str(exc))
 

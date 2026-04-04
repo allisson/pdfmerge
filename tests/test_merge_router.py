@@ -93,7 +93,8 @@ class TestPostMerge:
         mock_result.stderr = "qpdf error"
 
         with patch("subprocess.run", return_value=mock_result):
-            response = client.post("/merge", data={"format": "pdf"})
+            client.post("/merge", data={"format": "pdf"})
+            response = client.get("/merge/status")
 
         assert response.status_code == 200
         assert "alert" in response.text.lower() or "error" in response.text.lower()

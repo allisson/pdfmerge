@@ -3,6 +3,8 @@
 import re
 from pathlib import Path
 
+from fastapi import UploadFile
+
 _PDF_MAGIC = b"%PDF-"
 
 
@@ -28,28 +30,6 @@ class UploadService:
     # Validation
     # ------------------------------------------------------------------
 
-    def validate_pdf(self, data: bytes, filename: str) -> None:
-        """Validate that *data* looks like a PDF and is within size limits.
-
-        Args:
-            data: Raw file bytes.
-            filename: Original filename (used in error messages only).
-
-        Raises:
-            UploadError: If validation fails.
-        """
-        if len(data) > self._max_bytes:
-            raise UploadError(
-                f"File '{filename}' exceeds maximum allowed size of "
-                f"{self._max_bytes // (1024 * 1024)} MB."
-            )
-        if not data.startswith(_PDF_MAGIC):
-            raise UploadError(f"File '{filename}' is not a valid PDF (bad magic bytes).")
-
-    # ------------------------------------------------------------------
-    # File operations
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _safe_filename(filename: str) -> str:
         """Strip directory components and sanitize the filename.
@@ -65,12 +45,15 @@ class UploadService:
         name = re.sub(r"[^\w\s\-.]", "_", name)
         return name or "upload.pdf"
 
-    def save_file(self, data: bytes, filename: str) -> Path:
-        """Save *data* to the uploads directory.
+    async def save_file_stream(self, upload_file: UploadFile, filename: str) -> Path:
+        """Stream *upload_file* to disk, validating size and magic bytes on the fly.
 
         Args:
-            data: Raw PDF bytes (must already be validated).
+            upload_file: FastAPI UploadFile object.
             filename: Desired filename (will be sanitized).
+
+        Raises:
+            UploadError: If validation fails (bad magic, too large, empty).
 
         Returns:
             Path to the saved file.
@@ -78,7 +61,36 @@ class UploadService:
         self._uploads_dir.mkdir(parents=True, exist_ok=True)
         safe_name = self._safe_filename(filename)
         dest = self._uploads_dir / safe_name
-        dest.write_bytes(data)
+
+        bytes_written = 0
+        is_first_chunk = True
+
+        try:
+            with open(dest, "wb") as f:
+                while chunk := await upload_file.read(65536):
+                    if is_first_chunk:
+                        if not chunk.startswith(_PDF_MAGIC):
+                            raise UploadError(
+                                f"File '{filename}' is not a valid PDF (bad magic bytes)."
+                            )
+                        is_first_chunk = False
+
+                    bytes_written += len(chunk)
+                    if bytes_written > self._max_bytes:
+                        raise UploadError(
+                            f"File '{filename}' exceeds maximum allowed size of "
+                            f"{self._max_bytes // (1024 * 1024)} MB."
+                        )
+
+                    f.write(chunk)
+
+            if is_first_chunk:
+                raise UploadError(f"File '{filename}' is empty.")
+
+        except Exception:
+            dest.unlink(missing_ok=True)
+            raise
+
         return dest
 
     def list_files(self) -> list[dict[str, object]]:

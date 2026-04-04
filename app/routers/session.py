@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.dependencies import SessionContext, get_session
+from app.routers.merge import cleanup_pipeline
 
 _BASE_DIR = Path(__file__).parent.parent
 
@@ -55,6 +56,8 @@ async def end_session(
     """
     if action == "delete" and session.session_path.exists():
         shutil.rmtree(session.session_path, ignore_errors=True)
+
+    cleanup_pipeline(session.session_id)
 
     redirect = RedirectResponse(url="/", status_code=303)
     redirect.delete_cookie("session_id")

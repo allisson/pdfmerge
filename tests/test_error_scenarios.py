@@ -46,14 +46,16 @@ class TestQpdfFailure:
         mock_result.stderr = "qpdf: bad PDF structure"
 
         with patch("subprocess.run", return_value=mock_result):
-            response = client.post("/merge", data={"format": "pdf"})
+            client.post("/merge", data={"format": "pdf"})
+            response = client.get("/merge/status")
 
         assert response.status_code == 200
         assert "alert" in response.text.lower() or "error" in response.text.lower()
 
     def test_qpdf_not_found_shows_error(self, client: TestClient) -> None:
         with patch("subprocess.run", side_effect=FileNotFoundError("qpdf not found")):
-            response = client.post("/merge", data={"format": "pdf"})
+            client.post("/merge", data={"format": "pdf"})
+            response = client.get("/merge/status")
 
         assert response.status_code == 200
         assert "alert" in response.text.lower() or "error" in response.text.lower()
@@ -64,7 +66,8 @@ class TestQpdfFailure:
         mock_result.stderr = "qpdf: corrupt input stream"
 
         with patch("subprocess.run", return_value=mock_result):
-            response = client.post("/merge", data={"format": "pdf"})
+            client.post("/merge", data={"format": "pdf"})
+            response = client.get("/merge/status")
 
         assert response.status_code == 200
         assert "alert" in response.text.lower() or "error" in response.text.lower()
@@ -77,7 +80,8 @@ class TestGhostscriptFailure:
         gs_fail = MagicMock(returncode=1, stdout="", stderr="gs: error in conversion")
 
         with patch("subprocess.run", side_effect=[merge_ok, gs_fail]):
-            response = client.post("/merge", data={"format": "pdf-a"})
+            client.post("/merge", data={"format": "pdf-a"})
+            response = client.get("/merge/status")
 
         assert response.status_code == 200
         assert "alert" in response.text.lower() or "error" in response.text.lower()
@@ -86,7 +90,8 @@ class TestGhostscriptFailure:
         merge_ok = MagicMock(returncode=0, stdout="", stderr="")
 
         with patch("subprocess.run", side_effect=[merge_ok, FileNotFoundError("gs not found")]):
-            response = client.post("/merge", data={"format": "pdf-a"})
+            client.post("/merge", data={"format": "pdf-a"})
+            response = client.get("/merge/status")
 
         assert response.status_code == 200
         assert "alert" in response.text.lower() or "error" in response.text.lower()

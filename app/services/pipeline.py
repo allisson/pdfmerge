@@ -23,6 +23,7 @@ class PipelineService:
         self._session_dir = session_dir
         self._status = PipelineStatus.IDLE
         self._error_message: str | None = None
+        self._error_stderr: str | None = None
         self._merge_service = MergeService(session_dir=session_dir)
         self._convert_service = ConvertService(session_dir=session_dir)
 
@@ -33,6 +34,10 @@ class PipelineService:
     @property
     def error_message(self) -> str | None:
         return self._error_message
+
+    @property
+    def error_stderr(self) -> str | None:
+        return self._error_stderr
 
     def run(self, files: list[Path], fmt: PdfFormat) -> Path:
         """Merge *files* then convert to *fmt*.
@@ -61,6 +66,7 @@ class PipelineService:
         except MergeError as exc:
             self._status = PipelineStatus.ERROR
             self._error_message = str(exc)
+            self._error_stderr = getattr(exc, "stderr", "")
             raise
 
         try:
@@ -68,6 +74,7 @@ class PipelineService:
         except Exception as exc:
             self._status = PipelineStatus.ERROR
             self._error_message = str(exc)
+            self._error_stderr = getattr(exc, "stderr", "")
             raise
 
         self._status = PipelineStatus.COMPLETE
