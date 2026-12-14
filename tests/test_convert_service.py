@@ -1,5 +1,7 @@
 """Tests for PDF format conversion service (Ghostscript)."""
 
+import shutil
+import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -128,15 +130,18 @@ class TestBuildCommand:
         input_idx = cmd.index(str(input_path))
         assert def_idx < input_idx
 
-    def test_pdfa_has_no_def_file_in_command(
+    def test_pdfa_def_file_appears_before_input(
         self, service: ConvertService, session_dir: Path
     ) -> None:
+        input_path = session_dir / "merged.pdf"
         cmd = service.build_command(
-            input_path=session_dir / "merged.pdf",
+            input_path=input_path,
             output_path=session_dir / "output.pdf",
             fmt=PdfFormat.PDF_A,
         )
-        assert not any(arg.endswith(".ps") for arg in cmd)
+        def_idx = next(i for i, arg in enumerate(cmd) if arg.endswith("pdfa_def.ps"))
+        input_idx = cmd.index(str(input_path))
+        assert def_idx < input_idx
 
     def test_plain_pdf_has_no_def_file_in_command(
         self, service: ConvertService, session_dir: Path
@@ -263,6 +268,46 @@ class TestWritePdfaDef:
     def test_pdfa_includes_output_condition_identifier(self, service: ConvertService) -> None:
         content = service._write_pdfa_def().read_text()
         assert "OutputConditionIdentifier" in content
+
+    def test_pdfa_embeds_srgb_profile_from_ghostscript_icc_dir(
+        self, service: ConvertService
+    ) -> None:
+        content = service._write_pdfa_def().read_text()
+        assert "/ICCProfilesDir" in content
+        assert "(srgb.icc)" in content
+        assert "/DestOutputProfile" in content
+
+    def test_pdfa_links_output_intent_to_catalog(self, service: ConvertService) -> None:
+        content = service._write_pdfa_def().read_text()
+        assert "/S /GTS_PDFA1" in content
+        assert "[{Catalog} <</OutputIntents" in content
+
+
+@pytest.mark.skipif(shutil.which("gs") is None, reason="Ghostscript (gs) not installed")
+class TestPdfaWithGhostscript:
+    """Run the real Ghostscript to check the PDF/A output carries an OutputIntent."""
+
+    def test_pdfa_output_has_srgb_output_intent(
+        self, service: ConvertService, session_dir: Path
+    ) -> None:
+        source = session_dir / "source.pdf"
+        subprocess.run(  # noqa: S603
+            [  # noqa: S607
+                "gs",
+                "-q",
+                "-dBATCH",
+                "-dNOPAUSE",
+                "-sDEVICE=pdfwrite",
+                f"-sOutputFile={source}",
+                "-c",
+                "1 0 0 setrgbcolor 72 72 200 200 rectfill showpage",
+            ],
+            check=True,
+        )
+        output = service.convert(input_path=source, fmt=PdfFormat.PDF_A)
+        pdf = output.read_bytes()
+        assert b"/OutputIntents" in pdf
+        assert b"/GTS_PDFA1" in pdf
 
 
 class TestConvert:
