@@ -30,22 +30,47 @@ _FORMAT_DEVICE: dict[PdfFormat, str] = {
     PdfFormat.PDF_X_3: "pdfwrite",
 }
 
+# PDF/X requires an OutputIntent: the CMYK SWOP profile from Ghostscript's own
+# ICC profile directory (default_cmyk.icc), with the CGATS TR 001 identifier.
+_PDFX_OUTPUT_INTENT = """\
+/ICCProfile currentuserparams /ICCProfilesDir get (default_cmyk.icc) concatstrings def
+[/_objdef {icc_PDFX} /type /stream /OBJ pdfmark
+[{icc_PDFX} << /N 4 >> /PUT pdfmark
+[{icc_PDFX} ICCProfile (r) file /PUT pdfmark
+[/_objdef {OutputIntent_PDFX} /type /dict /OBJ pdfmark
+[{OutputIntent_PDFX} <<
+  /Type /OutputIntent
+  /S /GTS_PDFX
+  /OutputCondition (Commercial and specialty printing)
+  /OutputConditionIdentifier (CGATS TR 001)
+  /RegistryName (http://www.color.org)
+  /DestOutputProfile {icc_PDFX}
+>> /PUT pdfmark
+[{Catalog} <</OutputIntents [ {OutputIntent_PDFX} ]>> /PUT pdfmark
+"""
+
 # pdfmark PostScript definition file content per PDF/X variant.
-# These files set the required DOCINFO metadata for PDF/X compliance.
-_PDFX1A_DEF_CONTENT = """\
+# These files set the required DOCINFO metadata and OutputIntent for PDF/X compliance.
+_PDFX1A_DEF_CONTENT = (
+    """\
 %!
 [ /GTS_PDFXVersion (PDF/X-1:2001)
   /GTS_PDFXConformance (PDF/X-1a:2001)
   /Trapped /False
   /DOCINFO pdfmark
 """
+    + _PDFX_OUTPUT_INTENT
+)
 
-_PDFX3_DEF_CONTENT = """\
+_PDFX3_DEF_CONTENT = (
+    """\
 %!
 [ /GTS_PDFXVersion (PDF/X-3:2002)
   /Trapped /False
   /DOCINFO pdfmark
 """
+    + _PDFX_OUTPUT_INTENT
+)
 
 # PDF/A requires an OutputIntent, and Ghostscript only writes one when a pdfmark
 # file declares it. This embeds the sRGB profile from Ghostscript's own ICC
