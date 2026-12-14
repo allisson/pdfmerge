@@ -32,7 +32,6 @@ _FORMAT_DEVICE: dict[PdfFormat, str] = {
 
 # pdfmark PostScript definition file content per PDF/X variant.
 # These files set the required DOCINFO metadata for PDF/X compliance.
-# Ghostscript creates the OutputIntent automatically when -sOutputICCProfile is set.
 _PDFX1A_DEF_CONTENT = """\
 %!
 [ /GTS_PDFXVersion (PDF/X-1:2001)
@@ -48,12 +47,23 @@ _PDFX3_DEF_CONTENT = """\
   /DOCINFO pdfmark
 """
 
-# For PDF/A, the pdfa_def.ps sets OutputConditionIdentifier so GS embeds
-# the correct OutputIntent using the -sOutputICCProfile profile.
+# PDF/A requires an OutputIntent, and Ghostscript only writes one when a pdfmark
+# file declares it. This embeds the sRGB profile from Ghostscript's own ICC
+# profile directory, so no install path is hard-coded.
 _PDFA_DEF_CONTENT = """\
 %!
-[ /OutputConditionIdentifier (sRGB)
-  /OutputIntent pdfmark
+/ICCProfile currentuserparams /ICCProfilesDir get (srgb.icc) concatstrings def
+[/_objdef {icc_PDFA} /type /stream /OBJ pdfmark
+[{icc_PDFA} << /N 3 >> /PUT pdfmark
+[{icc_PDFA} ICCProfile (r) file /PUT pdfmark
+[/_objdef {OutputIntent_PDFA} /type /dict /OBJ pdfmark
+[{OutputIntent_PDFA} <<
+  /Type /OutputIntent
+  /S /GTS_PDFA1
+  /DestOutputProfile {icc_PDFA}
+  /OutputConditionIdentifier (sRGB)
+>> /PUT pdfmark
+[{Catalog} <</OutputIntents [ {OutputIntent_PDFA} ]>> /PUT pdfmark
 """
 
 _PDFX_DEF_CONTENT: dict[PdfFormat, str] = {
@@ -143,6 +153,8 @@ class ConvertService:
         def_path: Path | None = None
         if fmt in (PdfFormat.PDF_X_1A, PdfFormat.PDF_X_3):
             def_path = self._write_pdfx_def(fmt)
+        elif fmt == PdfFormat.PDF_A:
+            def_path = self._write_pdfa_def()
 
         cmd = [
             "gs",
