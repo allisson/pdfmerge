@@ -252,6 +252,15 @@ class TestWritePdfxDef:
         content = service._write_pdfx_def(PdfFormat.PDF_X_3).read_text()
         assert "Trapped" in content
 
+    @pytest.mark.parametrize("fmt", [PdfFormat.PDF_X_1A, PdfFormat.PDF_X_3])
+    def test_pdfx_embeds_swop_output_intent(self, service: ConvertService, fmt: PdfFormat) -> None:
+        content = service._write_pdfx_def(fmt).read_text()
+        assert "/ICCProfilesDir" in content
+        assert "(default_cmyk.icc)" in content
+        assert "/S /GTS_PDFX" in content
+        assert "/OutputConditionIdentifier (CGATS TR 001)" in content
+        assert "[{Catalog} <</OutputIntents" in content
+
 
 class TestWritePdfaDef:
     """Verify _write_pdfa_def generates correct pdfmark content for PDF/A."""
@@ -284,8 +293,8 @@ class TestWritePdfaDef:
 
 
 @pytest.mark.skipif(shutil.which("gs") is None, reason="Ghostscript (gs) not installed")
-class TestPdfaWithGhostscript:
-    """Run the real Ghostscript to check the PDF/A output carries an OutputIntent."""
+class TestOutputIntentWithGhostscript:
+    """Run the real Ghostscript to check PDF/A and PDF/X output carry an OutputIntent."""
 
     def test_pdfa_output_has_srgb_output_intent(
         self, service: ConvertService, session_dir: Path
@@ -308,6 +317,29 @@ class TestPdfaWithGhostscript:
         pdf = output.read_bytes()
         assert b"/OutputIntents" in pdf
         assert b"/GTS_PDFA1" in pdf
+
+    @pytest.mark.parametrize("fmt", [PdfFormat.PDF_X_1A, PdfFormat.PDF_X_3])
+    def test_pdfx_output_has_swop_output_intent(
+        self, service: ConvertService, session_dir: Path, fmt: PdfFormat
+    ) -> None:
+        source = session_dir / "source.pdf"
+        subprocess.run(  # noqa: S603
+            [  # noqa: S607
+                "gs",
+                "-q",
+                "-dBATCH",
+                "-dNOPAUSE",
+                "-sDEVICE=pdfwrite",
+                f"-sOutputFile={source}",
+                "-c",
+                "1 0 0 setrgbcolor 72 72 200 200 rectfill showpage",
+            ],
+            check=True,
+        )
+        output = service.convert(input_path=source, fmt=fmt)
+        pdf = output.read_bytes()
+        assert b"/OutputIntents" in pdf
+        assert b"/GTS_PDFX" in pdf
 
 
 class TestConvert:
