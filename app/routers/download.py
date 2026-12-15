@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse, Response
 
 from app.dependencies import SessionContext, get_session
+from app.routers.merge import TITLE_FILE
+from app.services.convert import DEFAULT_TITLE
 
 router = APIRouter()
 
@@ -28,9 +30,8 @@ async def download(
     if output_path is None:
         return Response(status_code=404, content="No merged file available.")
 
-    return FileResponse(
-        path=output_path,
-        media_type="application/pdf",
-        filename="merged.pdf",
-        headers={"Content-Disposition": 'attachment; filename="merged.pdf"'},
-    )
+    title_path = session.session_path / TITLE_FILE
+    title = title_path.read_text(encoding="utf-8") if title_path.exists() else DEFAULT_TITLE
+
+    # FileResponse percent-encodes the name (filename*=utf-8'') when needed.
+    return FileResponse(path=output_path, media_type="application/pdf", filename=f"{title}.pdf")

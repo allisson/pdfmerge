@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.services.convert import ConvertError, ConvertService, PdfFormat
+from app.services.convert import ConvertError, ConvertService, PdfFormat, pdf_text_string
 
 ALL_FORMATS = [
     PdfFormat.PDF,
@@ -262,6 +262,22 @@ class TestWritePdfxDef:
         assert "[{Catalog} <</OutputIntents" in content
 
 
+class TestDocumentTitle:
+    """The PDF/X preflight rejects a file without a document title."""
+
+    def test_pdf_text_string_is_utf16be_hex_with_bom(self) -> None:
+        assert pdf_text_string("Ção (1)") == "<FEFF00C700E3006F0020002800310029>"
+
+    @pytest.mark.parametrize("fmt", [PdfFormat.PDF_X_1A, PdfFormat.PDF_X_3])
+    def test_pdfx_def_sets_title(self, service: ConvertService, fmt: PdfFormat) -> None:
+        content = service._write_pdfx_def(fmt, "Vol (1)").read_text()
+        assert content.startswith(f"%!\n[ /Title {pdf_text_string('Vol (1)')} /DOCINFO pdfmark\n")
+
+    def test_pdfa_def_sets_title(self, service: ConvertService) -> None:
+        content = service._write_pdfa_def("Vol (1)").read_text()
+        assert content.startswith(f"%!\n[ /Title {pdf_text_string('Vol (1)')} /DOCINFO pdfmark\n")
+
+
 class TestWritePdfaDef:
     """Verify _write_pdfa_def generates correct pdfmark content for PDF/A."""
 
@@ -336,10 +352,14 @@ class TestOutputIntentWithGhostscript:
             ],
             check=True,
         )
-        output = service.convert(input_path=source, fmt=fmt)
+        output = service.convert(input_path=source, fmt=fmt, title="Infantil IV - vol 1")
         pdf = output.read_bytes()
         assert b"/OutputIntents" in pdf
         assert b"/GTS_PDFX" in pdf
+        # Some Ghostscript versions keep the UTF-16BE title, with octal escapes.
+        title = b"Infantil IV - vol 1"
+        utf16 = b"\\376\\377" + b"".join(b"\\000" + bytes([c]) for c in title)
+        assert b"/Title(" + title + b")" in pdf or b"/Title(" + utf16 + b")" in pdf
 
 
 class TestConvert:

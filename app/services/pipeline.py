@@ -3,7 +3,7 @@
 from enum import Enum
 from pathlib import Path
 
-from app.services.convert import ConvertService, PdfFormat
+from app.services.convert import DEFAULT_TITLE, ConvertService, PdfFormat
 from app.services.merge import MergeError, MergeService
 
 
@@ -39,12 +39,13 @@ class PipelineService:
     def error_stderr(self) -> str | None:
         return self._error_stderr
 
-    def run(self, files: list[Path], fmt: PdfFormat) -> Path:
+    def run(self, files: list[Path], fmt: PdfFormat, title: str = DEFAULT_TITLE) -> Path:
         """Merge *files* then convert to *fmt*.
 
         Args:
             files: Ordered list of PDF paths to merge.
             fmt: Target output format.
+            title: Document title written to the PDF metadata.
 
         Returns:
             Path to the final output file.
@@ -70,7 +71,9 @@ class PipelineService:
             raise
 
         try:
-            output_path = self._convert_service.convert(merged_path, fmt=fmt, skip_if_pdf=True)
+            output_path = self._convert_service.convert(
+                merged_path, fmt=fmt, skip_if_pdf=True, title=title
+            )
         except Exception as exc:
             self._status = PipelineStatus.ERROR
             self._error_message = str(exc)

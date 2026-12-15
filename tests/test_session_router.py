@@ -51,6 +51,10 @@ class TestIndexEndpoint:
         response = client.get("/")
         assert response.status_code == 200
 
+    def test_merge_form_has_title_field(self, client: TestClient) -> None:
+        response = client.get("/")
+        assert 'name="title"' in response.text
+
     def test_sets_session_cookie(self, client: TestClient) -> None:
         response = client.get("/")
         assert "session_id" in response.cookies

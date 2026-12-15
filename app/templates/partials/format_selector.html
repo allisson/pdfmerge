@@ -5,6 +5,14 @@
       hx-indicator="#merge-spinner">
     <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-end">
         <div class="flex-1 w-full sm:w-auto">
+            <label for="title-value" class="block pb-2">
+                <span class="text-xs font-semibold tracking-widest uppercase text-slate-400">Title</span>
+            </label>
+            <input type="text" name="title" id="title-value"
+                   class="w-full rounded-xl font-medium text-sm border border-white/10 bg-white/5 px-4 py-3.5 text-slate-200
+                          hover:border-violet-500/50 hover:bg-white/10 transition-colors focus:ring-2 focus:ring-violet-500/30 outline-none">
+        </div>
+        <div class="flex-1 w-full sm:w-auto">
             <label class="block pb-2">
                 <span class="text-xs font-semibold tracking-widest uppercase text-slate-400">Output Format</span>
             </label>
@@ -69,4 +77,11 @@
         document.getElementById('format-label').textContent = label;
         document.activeElement.blur();
     }
+
+    // Prefill the title with the first file's name, until the user types one.
+    document.body.addEventListener('htmx:afterSwap', function () {
+        var input = document.getElementById('title-value');
+        var list = document.querySelector('[data-first-title]');
+        if (input && list && input.value.trim() === '') input.value = list.dataset.firstTitle;
+    });
 </script>

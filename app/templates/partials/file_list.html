@@ -8,7 +8,7 @@
 </div>
 
 {% if files %}
-<ul class="space-y-2">
+<ul class="space-y-2" data-first-title="{{ files[0].name.rsplit('.', 1)[0] }}">
     {% for file in files %}
     <li class="flex items-center justify-between px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/5
                rounded-xl transition-all duration-300 group hover:shadow-lg hover:-translate-y-px">

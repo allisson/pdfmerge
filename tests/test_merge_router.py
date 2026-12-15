@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from fastapi import Request
@@ -10,6 +10,9 @@ from fastapi.testclient import TestClient
 
 from app.dependencies import SessionContext, get_session
 from app.main import app
+from app.routers.merge import cleanup_pipeline
+from app.services.convert import PdfFormat
+from app.services.pipeline import PipelineService
 
 PDF_MAGIC = b"%PDF-1.4 test content"
 
@@ -98,6 +101,23 @@ class TestPostMerge:
 
         assert response.status_code == 200
         assert "alert" in response.text.lower() or "error" in response.text.lower()
+
+
+class TestMergeTitle:
+    def test_merge_passes_title_to_pipeline(self, client: TestClient, session_dir: Path) -> None:
+        with patch.object(PipelineService, "run") as run:
+            client.post("/merge", data={"format": "pdf-x-1a", "title": " Vol 1 "})
+        cleanup_pipeline("test-session")  # the mocked run left it PROCESSING
+
+        run.assert_called_once_with(ANY, fmt=PdfFormat.PDF_X_1A, title="Vol 1")
+        assert (session_dir / "title.txt").read_text() == "Vol 1"
+
+    def test_blank_title_falls_back_to_merged(self, client: TestClient, session_dir: Path) -> None:
+        mock_result = MagicMock(returncode=0, stdout="", stderr="")
+        with patch("subprocess.run", return_value=mock_result):
+            client.post("/merge", data={"format": "pdf", "title": "  "})
+
+        assert (session_dir / "title.txt").read_text() == "merged"
 
 
 class TestGetMergeStatus:

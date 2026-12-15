@@ -40,6 +40,18 @@ def client(session_dir: Path) -> TestClient:
     app.dependency_overrides.clear()
 
 
+class TestTitlePrefill:
+    def test_file_list_exposes_first_file_name_as_title(self, client: TestClient) -> None:
+        response = client.post(
+            "/files/upload",
+            files=[
+                ("files", ("Vol 1.pdf", PDF_MAGIC, "application/pdf")),
+                ("files", ("Vol 2.pdf", PDF_MAGIC, "application/pdf")),
+            ],
+        )
+        assert 'data-first-title="Vol 1"' in response.text
+
+
 class TestUploadEndpoint:
     def test_upload_valid_pdf_returns_html(self, client: TestClient) -> None:
         response = client.post(

@@ -14,6 +14,21 @@ class PdfFormat(StrEnum):
     PDF_X_3 = "pdf-x-3"
 
 
+DEFAULT_TITLE = "merged"
+
+
+def pdf_text_string(text: str) -> str:
+    """Encode *text* as a UTF-16BE hex PDF string, so any title needs no escaping."""
+    return "<FEFF" + text.encode("utf-16-be").hex().upper() + ">"
+
+
+def _with_title(definition: str, title: str) -> str:
+    """Prepend the document title: the PDF/X preflight rejects a file without one."""
+    return definition.replace(
+        "%!\n", f"%!\n[ /Title {pdf_text_string(title)} /DOCINFO pdfmark\n", 1
+    )
+
+
 class ConvertError(Exception):
     """Raised when Ghostscript conversion fails."""
 
@@ -130,27 +145,31 @@ class ConvertService:
         """
         self._session_dir = session_dir
 
-    def _write_pdfx_def(self, fmt: PdfFormat) -> Path:
+    def _write_pdfx_def(self, fmt: PdfFormat, title: str = DEFAULT_TITLE) -> Path:
         """Generate a PDFX_def.ps PostScript pdfmark definition file for the given PDF/X variant.
 
         Args:
             fmt: Must be PdfFormat.PDF_X_1A or PdfFormat.PDF_X_3.
+            title: Document title written to the PDF metadata.
 
         Returns:
             Path to the written PDFX_def.ps file in the session directory.
         """
         def_path = self._session_dir / "PDFX_def.ps"
-        def_path.write_text(_PDFX_DEF_CONTENT[fmt], encoding="utf-8")
+        def_path.write_text(_with_title(_PDFX_DEF_CONTENT[fmt], title), encoding="utf-8")
         return def_path
 
-    def _write_pdfa_def(self) -> Path:
+    def _write_pdfa_def(self, title: str = DEFAULT_TITLE) -> Path:
         """Generate a pdfa_def.ps PostScript pdfmark definition file for PDF/A output.
+
+        Args:
+            title: Document title written to the PDF metadata.
 
         Returns:
             Path to the written pdfa_def.ps file in the session directory.
         """
         def_path = self._session_dir / "pdfa_def.ps"
-        def_path.write_text(_PDFA_DEF_CONTENT, encoding="utf-8")
+        def_path.write_text(_with_title(_PDFA_DEF_CONTENT, title), encoding="utf-8")
         return def_path
 
     def build_command(
@@ -158,6 +177,7 @@ class ConvertService:
         input_path: Path,
         output_path: Path,
         fmt: PdfFormat,
+        title: str = DEFAULT_TITLE,
     ) -> list[str]:
         """Build the Ghostscript command for converting *input_path* to *fmt*.
 
@@ -168,6 +188,7 @@ class ConvertService:
             input_path: Path to the merged PDF input.
             output_path: Destination path for the converted file.
             fmt: Target PDF format.
+            title: Document title written to the PDF metadata.
 
         Returns:
             Command list ready for :func:`subprocess.run`.
@@ -177,9 +198,9 @@ class ConvertService:
 
         def_path: Path | None = None
         if fmt in (PdfFormat.PDF_X_1A, PdfFormat.PDF_X_3):
-            def_path = self._write_pdfx_def(fmt)
+            def_path = self._write_pdfx_def(fmt, title)
         elif fmt == PdfFormat.PDF_A:
-            def_path = self._write_pdfa_def()
+            def_path = self._write_pdfa_def(title)
 
         cmd = [
             "gs",
@@ -200,6 +221,7 @@ class ConvertService:
         input_path: Path,
         fmt: PdfFormat,
         skip_if_pdf: bool = False,
+        title: str = DEFAULT_TITLE,
     ) -> Path:
         """Convert *input_path* to the target format.
 
@@ -207,6 +229,7 @@ class ConvertService:
             input_path: Path to the source PDF.
             fmt: Target output format.
             skip_if_pdf: If True and fmt is PDF, return input_path without conversion.
+            title: Document title written to the PDF metadata.
 
         Returns:
             Path to the converted output file.
@@ -218,7 +241,7 @@ class ConvertService:
             return input_path
 
         output_path = self._session_dir / self._OUTPUT_FILENAME
-        cmd = self.build_command(input_path, output_path=output_path, fmt=fmt)
+        cmd = self.build_command(input_path, output_path=output_path, fmt=fmt, title=title)
 
         try:
             result = subprocess.run(  # noqa: S603

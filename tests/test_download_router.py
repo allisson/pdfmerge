@@ -62,3 +62,31 @@ class TestDownloadEndpoint:
         response = client.get("/download")
         assert "attachment" in response.headers.get("content-disposition", "")
         assert ".pdf" in response.headers.get("content-disposition", "")
+
+    def test_download_names_file_after_title(self, client: TestClient, session_dir: Path) -> None:
+        (session_dir / "output.pdf").write_bytes(PDF_MAGIC)
+        (session_dir / "title.txt").write_text("Infantil IV - vol 1")
+        response = client.get("/download")
+        assert (
+            "filename*=utf-8''Infantil%20IV%20-%20vol%201.pdf"
+            in response.headers["content-disposition"]
+        )
+
+    def test_download_without_title_is_merged_pdf(
+        self, client: TestClient, session_dir: Path
+    ) -> None:
+        (session_dir / "output.pdf").write_bytes(PDF_MAGIC)
+        response = client.get("/download")
+        assert 'filename="merged.pdf"' in response.headers["content-disposition"]
+
+    def test_download_encodes_quotes_in_title(self, client: TestClient, session_dir: Path) -> None:
+        (session_dir / "output.pdf").write_bytes(PDF_MAGIC)
+        (session_dir / "title.txt").write_text('Vol "1"')
+        response = client.get("/download")
+        assert "filename*=utf-8''Vol%20%221%22.pdf" in response.headers["content-disposition"]
+
+    def test_download_encodes_non_ascii_title(self, client: TestClient, session_dir: Path) -> None:
+        (session_dir / "output.pdf").write_bytes(PDF_MAGIC)
+        (session_dir / "title.txt").write_text("Correção")
+        response = client.get("/download")
+        assert "filename*=utf-8''Corre%C3%A7%C3%A3o.pdf" in response.headers["content-disposition"]
