@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.dependencies import SessionContext, get_session
-from app.services.convert import PdfFormat
+from app.services.convert import DEFAULT_TITLE, PdfFormat
 from app.services.pipeline import PipelineService, PipelineStatus
 
 _BASE_DIR = Path(__file__).parent.parent
@@ -20,6 +20,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory=str(_BASE_DIR / "templates"))
 
 _ORDER_FILE = "order.json"
+TITLE_FILE = "title.txt"
 
 # Per-session pipeline state (keyed by session_id)
 _pipelines: dict[str, PipelineService] = {}
@@ -52,6 +53,7 @@ async def start_merge(
     background_tasks: BackgroundTasks,
     session: Annotated[SessionContext, Depends(get_session)],
     format: Annotated[str, Form()] = "pdf",
+    title: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     """Start the merge pipeline and return a status fragment."""
     try:
@@ -81,6 +83,7 @@ async def start_merge(
         files = sorted(uploads_dir.glob("*.pdf")) if uploads_dir.exists() else []
 
     pipeline = _get_pipeline(session)
+    title = title.strip() or DEFAULT_TITLE
 
     if not files:
         return templates.TemplateResponse(
@@ -95,10 +98,12 @@ async def start_merge(
         )
 
     if pipeline.status != PipelineStatus.PROCESSING:
+        # The download is named after the title, so it outlives this request.
+        (session.session_path / TITLE_FILE).write_text(title, encoding="utf-8")
 
         def _run_pipeline() -> None:
             with contextlib.suppress(Exception):
-                pipeline.run(files, fmt=fmt)
+                pipeline.run(files, fmt=fmt, title=title)
 
         background_tasks.add_task(run_in_threadpool, _run_pipeline)
 
