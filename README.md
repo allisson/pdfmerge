@@ -1,5 +1,8 @@
 # 📄 pdfmerge
 
+> [!WARNING]
+> **This project is deprecated and no longer maintained.** Use [pdfmerge-js](https://github.com/allisson/pdfmerge-js) instead: it merges PDFs entirely in the browser, with no backend, and your files never leave your device. Try it at [pdfmerge.allisson.dev](https://pdfmerge.allisson.dev).
+
 A self-hosted web application for merging multiple PDF files into a single document. Supports standard PDF, PDF/A (archival), PDF/X-1a, and PDF/X-3 (print-ready) output formats.
 
 ## ✨ Features
